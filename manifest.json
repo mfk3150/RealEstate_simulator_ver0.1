@@ -1,0 +1,17 @@
+{
+  "name": "不動産投資 CFシミュレーター（無制限版）",
+  "short_name": "CFシミュレーター",
+  "description": "50年先までの税引後キャッシュフロー・減価償却・売却時手残りを無制限に試算できる不動産投資シミュレーター",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#0f2942",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

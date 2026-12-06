@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>不動産投資 CFシミュレーター（無制限版）</title>
+  <meta name="description" content="物件の5項目を入力するだけで、50年先までの税引後キャッシュフロー・減価償却・ローン残債・売却時手残りを無制限に試算できる不動産投資シミュレーターです。" />
+  <meta name="theme-color" content="#0f2942" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js" defer></script>
+  <script src="./calculator.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="./icon.svg" alt="" class="brand-icon" width="34" height="34" />
+        <div>
+          <h1 class="brand-title">
+            不動産投資 CFシミュレーター
+            <span class="badge-unlimited"><span class="badge-dot"></span>無制限版</span>
+          </h1>
+          <div class="brand-sub">50年間の税引後キャッシュフロー・売却時手残りを登録不要で何度でも試算</div>
+        </div>
+      </div>
+
+      <div class="header-actions no-print">
+        <button type="button" class="btn btn-header" id="btnOpenSaved">📂 保存物件一覧 (<span id="savedCount">0</span>)</button>
+        <button type="button" class="btn btn-header" id="btnExportCsvTop">📥 CSV出力</button>
+        <button type="button" class="btn btn-header" onclick="window.print()">🖨️ 印刷</button>
+      </div>
+    </div>
+
+    <!-- Quick Presets -->
+    <div class="preset-bar no-print">
+      <div class="preset-inner">
+        <span class="preset-label">⚡ クイック入力:</span>
+        <button type="button" class="preset-chip" data-preset="oldWood">築古木造 (1,700万 / 12%)</button>
+        <button type="button" class="preset-chip" data-preset="woodApt">木造アパート (4,000万 / 10%)</button>
+        <button type="button" class="preset-chip" data-preset="rc">一棟RC (12,000万 / 8%)</button>
+        <button type="button" class="preset-chip" data-preset="condo">区分マンション (2,500万 / 5.5%)</button>
+        <button type="button" class="preset-chip" data-preset="house">築古戸建 (800万 / 14%)</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Section 1: Basic Property Inputs -->
+    <section class="card" aria-label="物件情報を入力">
+      <div class="card-header">
+        <h2 class="card-title">
+          🏢 物件情報を入力
+          <span class="card-subtitle">5項目を入力して「シミュレーション反映」を押すと結果が更新されます</span>
+        </h2>
+      </div>
+      <div class="card-body">
+        <div class="property-grid">
+          <div class="field">
+            <label class="field-label" for="propPrice">物件価格</label>
+            <div class="input-group" id="wrapPropPrice">
+              <input type="text" inputmode="decimal" id="propPrice" class="input-control text-right" placeholder="1700" autocomplete="off" />
+              <span class="input-unit">万円</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="propGross">表面利回り</label>
+            <div class="input-group" id="wrapPropGross">
+              <input type="text" inputmode="decimal" id="propGross" class="input-control text-right" placeholder="12" autocomplete="off" />
+              <span class="input-unit">%</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="propStructure">物件構造</label>
+            <div class="input-group">
+              <select id="propStructure" class="input-control">
+                <option value="2">RC造</option>
+                <option value="1">SRC造</option>
+                <option value="3">鉄骨造</option>
+                <option value="6">軽量鉄骨造</option>
+                <option value="4">木造</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="propElapsed">築年数</label>
+            <div class="input-group">
+              <select id="propElapsed" class="input-control"></select>
+              <span class="input-unit">年</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="propArea">建物面積</label>
+            <div class="input-group" id="wrapPropArea">
+              <input type="text" inputmode="decimal" id="propArea" class="input-control text-right" placeholder="85" autocomplete="off" />
+              <span class="input-unit">㎡</span>
+            </div>
+          </div>
+
+          <div class="property-submit-wrap">
+            <button type="button" id="btnSimulate" class="btn btn-primary btn-simulate">シミュレーション反映</button>
+          </div>
+        </div>
+
+        <div id="formErrorBanner" class="error-banner" role="alert">
+          入力値に誤りがあります。半角数字で正しい範囲の値を入力してください。
+        </div>
+
+        <div class="property-footer-bar">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="keep-badge">🔒 詳細条件キープON</span>
+            <span>物件情報を変更して反映しても、設定済みの自己資金・金利・ローン期間などはリセットされません。</span>
+          </div>
+          <label class="no-print" style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:600; color:var(--text-muted);">
+            <input type="checkbox" id="chkResetOnApply" />
+            反映時に詳細条件も目安値で再計算する
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Chart -->
+    <section class="card" aria-label="シミュレーション結果グラフ">
+      <div class="card-header">
+        <h2 class="card-title">📊 シミュレーション結果（税引後キャッシュフロー推移）</h2>
+        <div class="chart-toolbar no-print">
+          <div class="seg-control" role="group" aria-label="表示期間">
+            <button type="button" class="seg-btn active" data-range="35">35年表示</button>
+            <button type="button" class="seg-btn" data-range="50">全50年表示</button>
+          </div>
+        </div>
+      </div>
+      <div class="card-body">
+        <div id="cfChart" class="chart-container"></div>
+        <div class="chart-note">
+          <span>※ 凡例クリックで項目の表示/非表示を切替できます。下部のバーをドラッグして期間を拡大・スクロールできます。</span>
+          <a href="#formulaSection">※ 算出方法について</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: KPI Summary -->
+    <section aria-label="主要サマリー">
+      <div class="kpi-grid" id="kpiGrid"></div>
+    </section>
+
+    <!-- Section 4: Detailed Conditions -->
+    <section class="card" aria-label="条件を変更">
+      <div class="card-header">
+        <h2 class="card-title">
+          ⚙️ 条件を変更
+          <span class="card-subtitle">変更すると即座にグラフ・明細表へ反映されます（自動保存）</span>
+        </h2>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;" class="no-print">
+          <button type="button" class="btn btn-outline btn-sm" id="btnResetDetails">🔄 詳細条件を目安値にリセット</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnQuickSave">💾 この条件を保存</button>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <!-- 4 Frequently Used Sliders -->
+        <div class="slider-grid">
+          <!-- Own Funds -->
+          <div class="slider-card">
+            <div class="slider-top">
+              <span class="field-label">
+                自己資金
+                <button type="button" class="help-btn" data-help="物件購入に使う自己資金を入力してください。初期値の目安は「物件価格の2割」です。">?</button>
+              </span>
+              <div class="input-group slider-input-wrap">
+                <input type="text" inputmode="numeric" id="detOwnFunds" class="input-control text-right" />
+                <span class="input-unit">万円</span>
+              </div>
+            </div>
+            <input type="range" id="sliderOwnFunds" class="range-slider" min="0" max="2000" step="10" />
+            <div class="slider-scale"><span>0万円</span><span id="maxOwnFundsLabel">2,000万円</span></div>
+          </div>
+
+          <!-- Interest Rate -->
+          <div class="slider-card">
+            <div class="slider-top">
+              <span class="field-label">
+                金利
+                <button type="button" class="help-btn" data-help="融資を受ける場合の年利を入力してください。初期値の目安は「2.0%」です。（スライダーは0〜5%、直接入力で15%まで設定可能）">?</button>
+              </span>
+              <div class="input-group slider-input-wrap">
+                <input type="text" inputmode="decimal" id="detInterestRate" class="input-control text-right" />
+                <span class="input-unit">%</span>
+              </div>
+            </div>
+            <input type="range" id="sliderInterestRate" class="range-slider" min="0" max="5" step="0.1" />
+            <div class="slider-scale"><span>0%</span><span>2.5%</span><span>5%</span></div>
+          </div>
+
+          <!-- Loan Period -->
+          <div class="slider-card">
+            <div class="slider-top">
+              <span class="field-label">
+                ローン期間
+                <button type="button" class="help-btn" data-help="融資期間を入力してください。初期値の目安は、残存耐用年数（法定耐用年数−築年数）が10年以上なら残存耐用年数、10年未満なら10年です。">?</button>
+              </span>
+              <div class="input-group slider-input-wrap">
+                <input type="text" inputmode="numeric" id="detLoanPeriod" class="input-control text-right" />
+                <span class="input-unit">年</span>
+              </div>
+            </div>
+            <input type="range" id="sliderLoanPeriod" class="range-slider" min="1" max="50" step="1" />
+            <div class="slider-scale"><span>1年</span><span>25年</span><span>50年</span></div>
+          </div>
+
+          <!-- Occupancy Rate -->
+          <div class="slider-card">
+            <div class="slider-top">
+              <span class="field-label">
+                入居率
+                <button type="button" class="help-btn" data-help="想定の年間平均入居率を入力してください。初期値の目安は「90%」です。">?</button>
+              </span>
+              <div class="input-group slider-input-wrap">
+                <input type="text" inputmode="numeric" id="detOccupancyRate" class="input-control text-right" />
+                <span class="input-unit">%</span>
+              </div>
+            </div>
+            <input type="range" id="sliderOccupancyRate" class="range-slider" min="0" max="100" step="5" />
+            <div class="slider-scale"><span>0%</span><span>50%</span><span>100%</span></div>
+          </div>
+        </div>
+
+        <!-- Detailed Categories -->
+        <div class="condition-sections">
+          <!-- Purchase Condition -->
+          <div class="cond-box">
+            <div class="cond-box-title">購入条件</div>
+            <div class="cond-box-body">
+              <div class="cond-row">
+                <span class="cond-row-label">
+                  物件価格
+                  <button type="button" class="help-btn" data-help="ここで物件価格を変更すると、想定年間収入を維持したまま表面利回りが自動調整されます。">?</button>
+                </span>
+                <div class="cond-row-control">
+                  <div class="input-group cond-input-md">
+                    <input type="text" inputmode="numeric" id="detPropertyPrice" class="input-control text-right" />
+                    <span class="input-unit">万円</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="cond-row">
+                <div style="display:flex; gap:8px; flex-wrap:wrap; width:100%;">
+                  <span class="auto-pill">
+                    購入時諸費用
+                    <strong class="num" id="dispPurchaseExpense">0</strong>万円
+                    <button type="button" class="help-btn" data-help="購入時諸費用 ＝ 物件価格 × 7%（仲介手数料・登記費用・印紙税・不動産取得税等の目安）">?</button>
+                  </span>
+                  <span class="auto-pill">
+                    借入額
+                    <strong class="num" id="dispDebt">0</strong>万円
+                    <button type="button" class="help-btn" data-help="借入額 ＝ 物件価格 ＋ 購入時諸費用 − 自己資金">?</button>
+                  </span>
+                </div>
+              </div>
+
+              <div class="cond-row">
+                <span class="cond-row-label">
+                  建物価格
+                  <button type="button" class="help-btn" data-help="物件価格のうち建物が占める価格です。初期値は国税庁の標準的な建築価額表（構造別再調達価額×面積×残存割合）から簡易計算されています。">?</button>
+                </span>
+                <div class="cond-row-control">
+                  <div class="input-group cond-input-md">
+                    <input type="text" inputmode="numeric" id="detBuildingPrice" class="input-control text-right" />
+                    <span class="input-unit">万円</span>
+                  </div>
+                  <span class="auto-pill">
+                    減価償却費
+                    <strong class="num" id="dispDepreciation">0</strong>万円/年
+                    <button type="button" class="help-btn" data-help="中古資産の耐用年数（簡便法）と建物価格を元に定額法で計算しています。耐用年数超過時は「法定耐用年数×20%」、未経過時は「法定耐用年数−築年数＋築年数×20%」（端数切捨、下限2年）。">?</button>
+                  </span>
+                </div>
+              </div>
+
+              <div class="cond-row">
+                <span class="cond-row-label">個人・法人</span>
+                <div class="radio-group">
+                  <div class="radio-chip">
+                    <input type="radio" name="corporateFlag" id="radioInd" value="false" checked />
+                    <label for="radioInd">個人で購入</label>
+                  </div>
+                  <div class="radio-chip">
+                    <input type="radio" name="corporateFlag" id="radioCorp" value="true" />
+                    <label for="radioCorp">法人で購入</label>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Income -->
+          <div class="cond-box">
+            <div class="cond-box-title">収入</div>
+            <div class="cond-box-body">
+              <div class="cond-row">
+                <span class="cond-row-label">
+                  想定年間収入（満室時）
+                  <button type="button" class="help-btn" data-help="満室時の想定年間家賃収入です。変更すると表面利回りも連動して更新されます。">?</button>
+                </span>
+                <div class="input-group cond-input-md">
+                  <input type="text" inputmode="numeric" id="detEstAnnualIncome" class="input-control text-right" />
+                  <span class="input-unit">万円</span>
+                </div>
+              </div>
+
+              <div class="cond-row">
+                <span class="cond-row-label">
+                  家賃増減率
+                  <button type="button" class="help-btn" data-help="1年あたりどの程度家賃が増減するかの想定値です（単利計算）。初期値の目安は「-1.0%/年」です。売却想定価格の算出にも連動します。">?</button>
+                </span>
+                <div class="input-group cond-input-md">
+                  <select id="detRentChangeRate" class="input-control text-right"></select>
+                  <span class="input-unit">/年</span>
+                </div>
+              </div>
+
+              <div class="cond-row">
+                <span class="cond-row-label">
+                  所得・法人税率
+                  <button type="button" class="help-btn" data-help="課税所得金額に応じた所得税・住民税率、または法人実効税率を選択してください。初期値の目安は「30%」です。">?</button>
+                </span>
+                <div class="input-group cond-input-md">
+                  <select id="detTaxRate" class="input-control text-right"></select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Spending -->
+          <div class="cond-box full-span">
+            <div class="cond-box-title">
+              <span>支出・大規模修繕</span>
+            </div>
+            <div class="cond-box-body">
+              <div class="spending-summary-bar">
+                <div class="spending-summary-item">
+                  <span>年間経費（初年度目安）:</span>
+                  <strong class="num" id="dispBasicAnnualCost">0</strong><span>万円</span>
+                </div>
+                <div class="spending-summary-item">
+                  <span>年間ローン返済額:</span>
+                  <strong class="num" id="dispAnnualLoan">0</strong><span>万円/年</span>
+                  <button type="button" class="help-btn" data-help="借入額・金利・ローン期間を元に元利均等返済方式で計算しています。">?</button>
+                </div>
+              </div>
+
+              <div class="spending-grid">
+                <div class="cond-row">
+                  <span class="cond-row-label">
+                    固定資産税・都市計画税
+                    <button type="button" class="help-btn" data-help="物件にかかる固定資産税と都市計画税の年額です。初期値の目安は「想定年間収入の1カ月分（1/12）」です。">?</button>
+                  </span>
+                  <div class="input-group cond-input-md">
+                    <input type="text" inputmode="numeric" id="detFixedCityTax" class="input-control text-right" />
+                    <span class="input-unit">万円</span>
+                  </div>
+                </div>
+
+                <div class="cond-row">
+                  <span class="cond-row-label">
+                    その他経費
+                    <button type="button" class="help-btn" data-help="管理費・修繕費以外で毎年発生する費用（火災保険、共用部電気代、消防点検費等）を入力してください。">?</button>
+                  </span>
+                  <div class="input-group cond-input-md">
+                    <input type="text" inputmode="numeric" id="detOtherCost" class="input-control text-right" />
+                    <span class="input-unit">万円</span>
+                  </div>
+                </div>
+
+                <div class="cond-row">
+                  <span class="cond-row-label">
+                    管理費
+                    <button type="button" class="help-btn" data-help="管理会社への管理委託手数料です。初期値の目安は「実質年間家賃収入の5%」です。">?</button>
+                  </span>
+                  <div class="cond-row-control">
+                    <span style="font-size:12px; color:var(--text-subtle);">実質年間収入の</span>
+                    <div class="input-group cond-input-sm">
+                      <input type="text" inputmode="decimal" id="detAdminCostRate" class="input-control text-right" />
+                      <span class="input-unit">%</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="cond-row">
+                  <span class="cond-row-label">
+                    修繕費
+                    <button type="button" class="help-btn" data-help="原状回復や小修繕など通常の維持管理費です。初期値の目安は「実質年間家賃収入の5%」です。築古物件は高め（例:10%）に設定すると安全です。">?</button>
+                  </span>
+                  <div class="cond-row-control">
+                    <span style="font-size:12px; color:var(--text-subtle);">実質年間収入の</span>
+                    <div class="input-group cond-input-sm">
+                      <input type="text" inputmode="decimal" id="detRepairCostRate" class="input-control text-right" />
+                      <span class="input-unit">%</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Extensive Repairs -->
+              <div style="border-top: 1px dashed var(--border); padding-top: 14px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+                  <span class="cond-row-label">
+                    大規模修繕費（最大5回まで登録可能）
+                    <button type="button" class="help-btn" data-help="外壁塗装や屋上防水などまとまった修繕の時期と費用を入力してください。初期値は12年後に「建物面積×1万円」です。">?</button>
+                  </span>
+                  <button type="button" class="btn btn-outline btn-sm no-print" id="btnAddRepair">＋ 修繕予定を追加</button>
+                </div>
+                <div class="repair-list" id="repairList"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 5: 50-Year Detailed Table -->
+    <section class="card" aria-label="50年間 年次キャッシュフロー詳細明細表">
+      <div class="card-header accordion-header" id="tableAccordionHeader">
+        <h2 class="card-title">
+          📋 50年間 年次キャッシュフロー詳細明細表
+          <span class="card-subtitle">全50年分の内訳（元金・利息・残債・税金・売却時手残り）</span>
+        </h2>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <button type="button" class="btn btn-success btn-sm no-print" id="btnExportCsvTable">📥 CSVダウンロード</button>
+          <span class="accordion-toggle" id="tableToggleText">▼ 展開して見る</span>
+        </div>
+      </div>
+      <div id="tableBodyWrapper" style="display:none;">
+        <div class="table-wrap">
+          <table class="cf-table">
+            <thead>
+              <tr>
+                <th class="col-center">年次</th>
+                <th class="col-center">築年数</th>
+                <th>実質収入</th>
+                <th>年間経費</th>
+                <th>大規模修繕</th>
+                <th>ローン返済</th>
+                <th>(元金)</th>
+                <th>(利息)</th>
+                <th>ローン残債</th>
+                <th>減価償却費</th>
+                <th>所得・法人税</th>
+                <th class="col-hl-cf">税引後CF</th>
+                <th class="col-hl-cum">累計CF</th>
+                <th>想定売却額</th>
+                <th class="col-hl-sale">売却時累計CF</th>
+                <th class="col-left">イベント</th>
+              </tr>
+            </thead>
+            <tbody id="cfTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 6: Formula Reference -->
+    <section class="card" id="formulaSection" aria-label="算出方法について">
+      <div class="card-header accordion-header" id="formulaAccordionHeader">
+        <h2 class="card-title">📘 算出方法・計算根拠について</h2>
+        <span class="accordion-toggle" id="formulaToggleText">▼ 計算式を見る</span>
+      </div>
+      <div class="card-body" id="formulaBodyWrapper" style="display:none;">
+        <table class="formula-table">
+          <tbody>
+            <tr>
+              <th>実質年間収入</th>
+              <td>想定年間収入 × 入居率 × max(1 ＋ 家賃増減率 × (経過年数 − 1), 0)</td>
+            </tr>
+            <tr>
+              <th>購入時諸費用 / 借入額</th>
+              <td>購入時諸費用 ＝ 物件価格 × 7% ／ 借入額 ＝ 物件価格 ＋ 購入時諸費用 − 自己資金</td>
+            </tr>
+            <tr>
+              <th>年間経費</th>
+              <td>固定資産税・都市計画税 ＋ 管理費（実質収入×管理費率）＋ 修繕費（実質収入×修繕費率）＋ その他経費</td>
+            </tr>
+            <tr>
+              <th>ローン返済額</th>
+              <td>借入額・金利・ローン期間に基づく元利均等返済（PMT方式）</td>
+            </tr>
+            <tr>
+              <th>減価償却費（定額法・簡便法）</th>
+              <td>
+                建物価格 ÷ 減価償却期間<br />
+                ・耐用年数未経過：floor(法定耐用年数 − 築年数 ＋ 築年数 × 20%)<br />
+                ・耐用年数超過：floor(法定耐用年数 × 20%)（下限2年）<br />
+                ※法定耐用年数：RC/SRC 47年、鉄骨 34年、軽量鉄骨 19年、木造 22年
+              </td>
+            </tr>
+            <tr>
+              <th>所得・法人税</th>
+              <td>
+                課税所得 ＝ 実質年間収入 − (年間経費 ＋ 大規模修繕費 ＋ ローン利息 ＋ 減価償却費 ＋ 初年度のみ購入時諸費用)<br />
+                課税所得 &gt; 0 の場合：課税所得 × 税率
+              </td>
+            </tr>
+            <tr>
+              <th>支出合計 / 税引後CF</th>
+              <td>
+                支出 ＝ 年間経費 ＋ 大規模修繕費 ＋ ローン返済額 ＋ 所得・法人税<br />
+                税引後CF ＝ 実質年間収入 − 支出
+              </td>
+            </tr>
+            <tr>
+              <th>想定売却額</th>
+              <td>max(物件価格 × (1 ＋ 家賃増減率 × (経過年数 − 1)), 物件価格 − 建物価格)</td>
+            </tr>
+            <tr>
+              <th>売却時累計CF</th>
+              <td>
+                累計CF ＋ 想定売却額 × (1 − 3%) − 売却時税金 − ローン残債 − 自己資金<br />
+                ※個人売却時税率：5年以内 40%（短期）、6年目以降 20%（長期）<br />
+                ※法人売却時税率：課税所得400万以下 28%、800万以下 29%、800万超 35%
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="formula-note">
+          ※ 本シミュレーション結果は入力条件に基づく概算値であり、将来の収益や税額を保証するものではありません。実際の物件購入・融資・税務判断にあたっては金融機関や税理士等の専門家にご確認ください。
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    不動産投資 CFシミュレーター（無制限・オフライン計算対応） — データはお使いのブラウザ内（LocalStorage）にのみ保存されます。
+  </footer>
+
+  <!-- Saved Properties Modal -->
+  <div class="modal-backdrop" id="savedModal" role="dialog" aria-modal="true" aria-labelledby="savedModalTitle">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="savedModalTitle">📂 保存した物件シミュレーション一覧</h3>
+        <button type="button" class="modal-close" id="btnCloseSaved" aria-label="閉じる">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="save-form-row">
+          <div class="input-group" style="flex:1;">
+            <input type="text" id="saveNameInput" class="input-control" placeholder="物件名・メモを入力（例：〇〇市 木造アパート）" />
+          </div>
+          <button type="button" class="btn btn-primary" id="btnConfirmSave">保存する</button>
+        </div>
+        <div class="save-list" id="savedList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tooltip Popover -->
+  <div id="tooltipPopover" class="tooltip-popover" role="tooltip"></div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
